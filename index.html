@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="description" content="地域の話題をゆるやかにつなぐ掲示板" />
+  <title>まちの掲示板</title>
+  <style>
+    :root { --ink:#17202a; --muted:#68727d; --line:#dce4e8; --paper:#fffefa; --bg:#edf3f3; --accent:#e56038; --navy:#193849; --mint:#c9ece2; }
+    * { box-sizing:border-box } body { margin:0; color:var(--ink); background:var(--bg); font-family:system-ui,-apple-system,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif; }
+    header { background:var(--navy); color:white; padding:20px max(24px,calc((100% - 1100px)/2)); display:flex; justify-content:space-between; align-items:center; gap:18px; }
+    .brand { font-size:1.35rem; font-weight:800; letter-spacing:.04em } .brand small { color:var(--mint); font-size:.72rem; margin-left:8px; font-weight:600 }
+    .write { border:0; border-radius:99px; background:var(--accent); color:#fff; padding:11px 18px; font:inherit; font-weight:700; cursor:pointer }
+    main { max-width:1100px; margin:0 auto; padding:32px 24px 54px; } .intro { display:grid; grid-template-columns:1fr auto; gap:20px; align-items:end; margin-bottom:25px }
+    h1 { font-family:Georgia,"Hiragino Mincho ProN",serif; margin:0 0 7px; font-size:clamp(2rem,5vw,3.65rem); letter-spacing:-.05em; color:var(--navy) } .intro p { margin:0; color:var(--muted); font-size:1.05rem }
+    .search { width:min(320px,100%); background:#fff; border:1px solid var(--line); padding:12px 14px; border-radius:8px; font:inherit }
+    .chips { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:22px } .chip { border:1px solid var(--line); border-radius:99px; background:#fff; color:var(--muted); padding:8px 13px; cursor:pointer; font:inherit } .chip.active { border-color:var(--navy); background:var(--navy); color:#fff }
+    .layout { display:grid; grid-template-columns:minmax(0,1fr) 260px; gap:22px } .feed { display:grid; gap:12px }
+    article { background:var(--paper); border:1px solid var(--line); padding:19px 21px; border-radius:10px; cursor:pointer; transition:transform .15s,box-shadow .15s } article:hover { transform:translateY(-2px); box-shadow:0 8px 18px #16384916 } .meta { display:flex; align-items:center; gap:8px; color:var(--muted); font-size:.8rem; } .tag { color:#165d56; background:var(--mint); padding:3px 7px; border-radius:4px; font-weight:700 } h2 { margin:9px 0 7px; font-size:1.12rem } article p { margin:0; color:#56616b; line-height:1.55; font-size:.94rem }.stats { margin-left:auto; }
+    aside { background:#dbece9; border-radius:10px; padding:20px; align-self:start } aside h3 { margin:0 0 12px; color:var(--navy) } aside p { color:#45606b; line-height:1.6; font-size:.92rem } .guidelines { border-top:1px solid #aacfc7; padding-top:11px; margin-top:15px; font-size:.87rem }
+    dialog { width:min(560px,calc(100% - 32px)); border:0; border-radius:13px; padding:0; box-shadow:0 20px 60px #001b2680 } dialog::backdrop { background:#10232b80 } form { padding:25px; display:grid; gap:13px } form h2 { margin:0 } label { font-size:.9rem; font-weight:700 } input, textarea, select { width:100%; border:1px solid var(--line); border-radius:7px; padding:10px; font:inherit; margin-top:5px } textarea { min-height:110px; resize:vertical } .actions { display:flex; justify-content:flex-end; gap:9px; margin-top:4px }.cancel { border:0; background:transparent; color:var(--muted); padding:9px; font:inherit; cursor:pointer }
+    @media(max-width:720px){ header { padding:17px 18px } main { padding:25px 18px } .intro,.layout { grid-template-columns:1fr } .search { width:100% } aside { display:none } .brand small { display:none } }
+  </style>
+</head>
+<body>
+  <header><div class="brand">まちの掲示板 <small>LOCAL VOICES</small></div><button class="write" id="openPost">投稿する</button></header>
+  <main>
+    <section class="intro"><div><h1>今日、まちで話そう。</h1><p>近所のこと、好きなこと。気軽なひとことから始まる、みんなの掲示板です。</p></div><input id="search" class="search" placeholder="投稿を検索" aria-label="投稿を検索"></section>
+    <nav class="chips" aria-label="カテゴリー"><button class="chip active" data-cat="すべて">すべて</button><button class="chip" data-cat="地域">地域</button><button class="chip" data-cat="趣味">趣味</button><button class="chip" data-cat="相談">相談</button><button class="chip" data-cat="お知らせ">お知らせ</button></nav>
+    <div class="layout"><section class="feed" id="feed" aria-live="polite"></section><aside><h3>この掲示板について</h3><p>暮らしのヒントやイベント、ちょっと聞きたいことを持ち寄る場所です。</p><div class="guidelines">相手を尊重して、個人情報は書かずに楽しみましょう。</div></aside></div>
+  </main>
+  <dialog id="postDialog"><form id="postForm"><h2>新しい投稿</h2><label>カテゴリー<select id="category"><option>地域</option><option>趣味</option><option>相談</option><option>お知らせ</option></select></label><label>タイトル<input id="title" required maxlength="60" placeholder="例：週末のマルシェについて"></label><label>本文<textarea id="body" required maxlength="300" placeholder="みんなに聞いてみたいことを書いてください"></textarea></label><div class="actions"><button type="button" class="cancel" id="closePost">キャンセル</button><button class="write" type="submit">投稿する</button></div></form></dialog>
+  <script>
+    const sample=[
+      {cat:'地域',title:'駅前の花壇、今年もきれいですね',body:'朝の散歩で見かけました。手入れをされている方、いつもありがとうございます。',time:'10分前',comments:4},
+      {cat:'趣味',title:'初心者向け読書会、参加者募集中です',body:'次回は短編を一緒に読みます。興味がある方は気軽にどうぞ。',time:'35分前',comments:7},
+      {cat:'相談',title:'雨の日に子どもと行ける場所はありますか？',body:'未就学児と過ごせる、近場のおすすめを探しています。',time:'1時間前',comments:12},
+      {cat:'お知らせ',title:'日曜の朝市は9時から開催',body:'野菜や焼き菓子など、地元のお店が並びます。エコバッグをお忘れなく。',time:'2時間前',comments:3}
+    ];
+    let posts=JSON.parse(localStorage.getItem('machi-posts')||'[]').concat(sample), cat='すべて';
+    const feed=document.querySelector('#feed'), search=document.querySelector('#search');
+    function render(){ const q=search.value.trim().toLowerCase(); const visible=posts.filter(p=>(cat==='すべて'||p.cat===cat)&&(`${p.title}${p.body}`).toLowerCase().includes(q)); feed.innerHTML=visible.length?visible.map(p=>`<article><div class="meta"><span class="tag">${p.cat}</span><span>${p.time}</span><span class="stats">💬 ${p.comments}</span></div><h2>${p.title}</h2><p>${p.body}</p></article>`).join(''):'<article><h2>投稿が見つかりません</h2><p>検索語やカテゴリーを変えてみてください。</p></article>'; }
+    document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{document.querySelector('.chip.active').classList.remove('active');b.classList.add('active');cat=b.dataset.cat;render()}); search.oninput=render;
+    const dialog=document.querySelector('#postDialog'); document.querySelector('#openPost').onclick=()=>dialog.showModal(); document.querySelector('#closePost').onclick=()=>dialog.close();
+    document.querySelector('#postForm').onsubmit=e=>{e.preventDefault();const p={cat:category.value,title:title.value,body:body.value,time:'たった今',comments:0};posts.unshift(p);localStorage.setItem('machi-posts',JSON.stringify(posts.filter(x=>x.time==='たった今')));e.target.reset();dialog.close();cat='すべて';document.querySelector('.chip.active').classList.remove('active');document.querySelector('[data-cat="すべて"]').classList.add('active');render()};render();
+  </script>
+</body></html>
