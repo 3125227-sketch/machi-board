@@ -30,18 +30,18 @@
     <div class="layout"><section class="feed" id="feed" aria-live="polite"></section><aside><h3>この掲示板について</h3><p>暮らしのヒントやイベント、ちょっと聞きたいことを持ち寄る場所です。</p><div class="guidelines">相手を尊重して、個人情報は書かずに楽しみましょう。</div></aside></div>
   </main>
   <dialog id="postDialog"><form id="postForm"><h2>新しい投稿</h2><label>カテゴリー<select id="category"><option>地域</option><option>趣味</option><option>相談</option><option>お知らせ</option></select></label><label>タイトル<input id="title" required maxlength="60" placeholder="例：週末のマルシェについて"></label><label>本文<textarea id="body" required maxlength="300" placeholder="みんなに聞いてみたいことを書いてください"></textarea></label><div class="actions"><button type="button" class="cancel" id="closePost">キャンセル</button><button class="write" type="submit">投稿する</button></div></form></dialog>
+  <script src="config.js"></script>
   <script>
-    const sample=[
-      {cat:'地域',title:'駅前の花壇、今年もきれいですね',body:'朝の散歩で見かけました。手入れをされている方、いつもありがとうございます。',time:'10分前',comments:4},
-      {cat:'趣味',title:'初心者向け読書会、参加者募集中です',body:'次回は短編を一緒に読みます。興味がある方は気軽にどうぞ。',time:'35分前',comments:7},
-      {cat:'相談',title:'雨の日に子どもと行ける場所はありますか？',body:'未就学児と過ごせる、近場のおすすめを探しています。',time:'1時間前',comments:12},
-      {cat:'お知らせ',title:'日曜の朝市は9時から開催',body:'野菜や焼き菓子など、地元のお店が並びます。エコバッグをお忘れなく。',time:'2時間前',comments:3}
-    ];
-    let posts=JSON.parse(localStorage.getItem('machi-posts')||'[]').concat(sample), cat='すべて';
+    let posts=[], cat='すべて';
     const feed=document.querySelector('#feed'), search=document.querySelector('#search');
-    function render(){ const q=search.value.trim().toLowerCase(); const visible=posts.filter(p=>(cat==='すべて'||p.cat===cat)&&(`${p.title}${p.body}`).toLowerCase().includes(q)); feed.innerHTML=visible.length?visible.map(p=>`<article><div class="meta"><span class="tag">${p.cat}</span><span>${p.time}</span><span class="stats">💬 ${p.comments}</span></div><h2>${p.title}</h2><p>${p.body}</p></article>`).join(''):'<article><h2>投稿が見つかりません</h2><p>検索語やカテゴリーを変えてみてください。</p></article>'; }
+    const escapeHtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    function render(){ const q=search.value.trim().toLowerCase(); const visible=posts.filter(p=>(cat==='すべて'||p.category===cat)&&(`${p.title}${p.body}`).toLowerCase().includes(q)); feed.innerHTML=visible.length?visible.map(p=>`<article><div class="meta"><span class="tag">${escapeHtml(p.category)}</span><span>${new Date(p.created_at).toLocaleString('ja-JP')}</span></div><h2>${escapeHtml(p.title)}</h2><p>${escapeHtml(p.body)}</p></article>`).join(''):'<article><h2>投稿が見つかりません</h2><p>検索語やカテゴリーを変えてみてください。</p></article>'; }
     document.querySelectorAll('.chip').forEach(b=>b.onclick=()=>{document.querySelector('.chip.active').classList.remove('active');b.classList.add('active');cat=b.dataset.cat;render()}); search.oninput=render;
     const dialog=document.querySelector('#postDialog'); document.querySelector('#openPost').onclick=()=>dialog.showModal(); document.querySelector('#closePost').onclick=()=>dialog.close();
-    document.querySelector('#postForm').onsubmit=e=>{e.preventDefault();const p={cat:category.value,title:title.value,body:body.value,time:'たった今',comments:0};posts.unshift(p);localStorage.setItem('machi-posts',JSON.stringify(posts.filter(x=>x.time==='たった今')));e.target.reset();dialog.close();cat='すべて';document.querySelector('.chip.active').classList.remove('active');document.querySelector('[data-cat="すべて"]').classList.add('active');render()};render();
+    const config=window.BOARD_CONFIG;
+    async function request(method,body){if(!config?.url||!config?.anonKey)throw Error('Supabase の接続設定がありません');const res=await fetch(`${config.url}/rest/v1/machi_board_posts${method==='GET'?'?select=id,category,title,body,created_at&order=created_at.desc&limit=100':''}`,{method,headers:{apikey:config.anonKey,'Content-Type':'application/json',Prefer:'return=representation'},body:body?JSON.stringify(body):undefined});if(!res.ok)throw Error(`通信に失敗しました (${res.status})`);return res.json()}
+    async function loadPosts(){feed.innerHTML='<article><p>投稿を読み込み中...</p></article>';try{posts=await request('GET');render()}catch(e){feed.innerHTML=`<article><h2>投稿を読み込めませんでした</h2><p>${escapeHtml(e.message)}</p></article>`}}
+    document.querySelector('#postForm').onsubmit=async e=>{e.preventDefault();const button=e.target.querySelector('[type=submit]');button.disabled=true;try{await request('POST',{category:document.querySelector('#category').value,title:document.querySelector('#title').value.trim(),body:document.querySelector('#body').value.trim()});e.target.reset();dialog.close();cat='すべて';document.querySelector('.chip.active').classList.remove('active');document.querySelector('[data-cat="すべて"]').classList.add('active');await loadPosts()}catch(error){alert(`投稿できませんでした: ${error.message}`)}finally{button.disabled=false}};
+    loadPosts();
   </script>
 </body></html>
